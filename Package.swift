@@ -75,7 +75,7 @@ let dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", from: "1.6.0"),
 ]
 
-let targets: [Target] = [
+let targetGroup1: [Target] = [
     // A lock ThreadSanitizer can see, which every target uses in place of Synchronization.Mutex (ADR 2026-09.ahrr).
     .target(name: "KnitSync", swiftSettings: pure),
 
@@ -88,6 +88,9 @@ let targets: [Target] = [
     // The app's store: the KnitStore protocols on SQLite through GRDB, and the store unit they commit in, whose state
     // sits behind KnitSync's Lock. Tests and the Linux peer keep the in-memory stores.
     .target(name: "KnitStoreSQL", dependencies: ["KnitSync", "KnitStore", "KnitWire", grdb], swiftSettings: pure),
+]
+
+let targetGroup2: [Target] = [
     .target(name: "KnitMesh", dependencies: ["KnitSync", "KnitWire", "KnitCrypto", "KnitStore"], swiftSettings: pure),
     // View models, UI state and the copy catalog: everything the screens show, tested on Linux.
     .target(name: "KnitAppCore", dependencies: ["KnitSync", "KnitMesh", "KnitCrypto", "KnitStore", "KnitWire"], swiftSettings: strict),
@@ -118,6 +121,9 @@ let targets: [Target] = [
     ),
 
     // The headless peer used for interop runs, on BlueZ under Linux and CoreBluetooth on a Mac, and its Linux radio.
+]
+
+let targetGroup3: [Target] = [
     .target(name: "CBluetoothShim"),
     .target(name: "KnitBlueZ", dependencies: ["KnitSync", "KnitMesh", "KnitWire", "CBluetoothShim"] + dbus, swiftSettings: strict),
     // The JSON-lines control surface, platform-free: what `knit-peer` answers on standard input, and a debug build
@@ -153,6 +159,9 @@ let targets: [Target] = [
     // What more than one test target reads: the golden vectors and knit-next's fixture bytes. Not a product.
     .target(name: "KnitTestSupport", dependencies: ["KnitWire"], path: "Tests/KnitTestSupport", swiftSettings: strict),
 
+]
+
+let targetGroup4: [Target] = [
     .testTarget(name: "KnitSyncTests", dependencies: ["KnitSync"], swiftSettings: strict),
     .testTarget(name: "KnitWireTests", dependencies: ["KnitWire", "KnitTestSupport"], swiftSettings: strict),
     // The ratchet's transcripts replay through the session layer too, so these reach KnitMesh's facade and its stores.
@@ -181,6 +190,9 @@ let targets: [Target] = [
     ),
     // The address check everywhere, and on the Mac the URLSession adapter against a stub WebSocket server on loopback; Crypto
     // for the stub's `Sec-WebSocket-Accept`.
+]
+
+let targetGroup5: [Target] = [
     .testTarget(
         name: "KnitSpoolNetTests",
         dependencies: ["KnitSync", "KnitSpoolNet", "KnitMesh", "KnitCrypto", "KnitStore", "KnitWire", crypto],
@@ -216,10 +228,16 @@ let targets: [Target] = [
         swiftSettings: strict
     ),
     // KnitBLE's stream code over bound stream pairs, on the Mac; an empty target elsewhere, like KnitBLE itself.
+]
+
+let targetGroup6: [Target] = [
     .testTarget(name: "KnitBLETests", dependencies: ["KnitSync", "KnitBLE", "KnitMesh"], swiftSettings: strict),
     .testTarget(name: "KnitWebPTests", dependencies: ["KnitWebP", webp], swiftSettings: strict),
     .testTarget(name: "RepoConventionTests", dependencies: [crypto], swiftSettings: strict),
-] + dbusLibrary
+
+]
+
+let targets: [Target] = targetGroup1 + targetGroup2 + targetGroup3 + targetGroup4 + targetGroup5 + targetGroup6 + dbusLibrary
 
 let package = Package(
     name: "Knit",
