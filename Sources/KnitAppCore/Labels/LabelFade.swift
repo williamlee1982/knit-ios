@@ -26,11 +26,12 @@ public enum LabelFade {
     /// quiet, since it costs a look through the messages, and answers `nil` when it could not be read: then nothing fades,
     /// which keeps every clash as it was. An empty set in its place would turn every quiet contact into a stranger.
     public static func stale(among peers: [PeerRecord], now: Int64, anchors: () -> Set<NodeId>?) -> Set<NodeId> {
-        let quiet = peers.filter { !$0.verified && quiet(lastSeenAt: $0.lastSeenAt, now: now) }
-        guard !quiet.isEmpty, let anchored = anchors() else {
+        // Named apart from `quiet(lastSeenAt:now:)`: Swift 6.2 lets the local shadow the function.
+        let quietPeers = peers.filter { !$0.verified && quiet(lastSeenAt: $0.lastSeenAt, now: now) }
+        guard !quietPeers.isEmpty, let anchored = anchors() else {
             return []
         }
-        return Set(quiet.lazy.map(\.nodeId).filter { !anchored.contains($0) })
+        return Set(quietPeers.lazy.map(\.nodeId).filter { !anchored.contains($0) })
     }
 
     private static func quiet(lastSeenAt: Int64, now: Int64) -> Bool {
