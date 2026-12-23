@@ -7,7 +7,17 @@ on:
 
 jobs:
   catalyst:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Intel pool has capacity; its newest Xcode is 26.3 (Swift 6.2).
+          - runner: macos-15-intel
+            arch: x86_64
+          # arm64 pool was capacity-starved, but may carry Xcode 27 (Swift 6.4, upstream's).
+          - runner: macos-26
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
       # Package.swift turns warnings into errors; a trial build wants the full error list first.
@@ -37,12 +47,12 @@ jobs:
             -destination 'platform=macOS,variant=Mac Catalyst' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            ARCHS=x86_64 \
+            ARCHS=${{ matrix.arch }} \
             ONLY_ACTIVE_ARCH=YES \
             build 2>&1 | tee catalyst-build.log
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: catalyst-build-log
+          name: catalyst-build-log-${{ matrix.arch }}
           path: catalyst-build.log
