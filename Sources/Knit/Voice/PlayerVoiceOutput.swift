@@ -112,8 +112,9 @@
         }
 
         /// The delegate's word that `finished` played to its end, if it is still the note loaded.
-        private func played(_ finished: AVAudioPlayer) {
-            guard finished === player else {
+        /// Identity only: sending the player itself into the main actor is a data race on Swift 6.2.
+        private func played(_ finished: ObjectIdentifier) {
+            guard let player, finished == ObjectIdentifier(player) else {
                 return
             }
             playedOut = true
@@ -145,8 +146,9 @@
 
     extension PlayerVoiceOutput: AVAudioPlayerDelegate {
         nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully _: Bool) {
+            let finished = ObjectIdentifier(player)
             Task { @MainActor [weak self] in
-                self?.played(player)
+                self?.played(finished)
             }
         }
     }
