@@ -1,13 +1,20 @@
 #if os(iOS)
     import AVFoundation
     import KnitAppCore
-    import VisionKit
+    #if !targetEnvironment(macCatalyst)
+        import VisionKit
+    #endif
 
     /// The phone's camera, as the scanner reaches it (ADR 2026-10.65xx): VisionKit says whether this device can scan,
     /// and AVFoundation holds the permission, which the scanner needs before it reports itself available.
     internal struct DeviceCamera: CameraAccess {
         func canScan() async -> Bool {
-            await MainActor.run { DataScannerViewController.isSupported }
+            #if targetEnvironment(macCatalyst)
+                // No VisionKit on the Mac: the AVFoundation scanner needs a camera to exist.
+                AVCaptureDevice.default(for: .video) != nil
+            #else
+                await MainActor.run { DataScannerViewController.isSupported }
+            #endif
         }
 
         func authorization() -> CameraAuthorization {
