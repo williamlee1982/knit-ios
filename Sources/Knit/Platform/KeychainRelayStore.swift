@@ -50,11 +50,15 @@
             /// Every item under the service, the nonce's included, synchronised or not: no install of Knit writes a
             /// synchronised one, and the sweep leaves none either way.
             func deleteAll() throws(RelaySecretError) {
-                try delete([
+                var query: [String: Any] = [
                     kSecClass as String: kSecClassGenericPassword,
                     kSecAttrService as String: Self.service,
                     kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
-                ])
+                ]
+                #if targetEnvironment(macCatalyst)
+                    query[kSecUseDataProtectionKeychain as String] = false
+                #endif
+                try delete(query)
             }
 
             private func read(account: String) throws(RelaySecretError) -> String? {
@@ -78,10 +82,10 @@
             }
 
             private func write(_ text: String, account: String) throws(RelaySecretError) {
-                let update: [String: Any] = [
-                    kSecValueData as String: Data(text.utf8),
-                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-                ]
+                var update: [String: Any] = [kSecValueData as String: Data(text.utf8)]
+                #if !targetEnvironment(macCatalyst)
+                    update[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                #endif
                 var status = SecItemUpdate(Self.item(account) as CFDictionary, update as CFDictionary)
                 if status == errSecItemNotFound {
                     var add = Self.item(account)
@@ -108,12 +112,17 @@
 
             /// The attributes that name `account`'s item.
             private static func item(_ account: String) -> [String: Any] {
-                [
+                var item: [String: Any] = [
                     kSecClass as String: kSecClassGenericPassword,
                     kSecAttrService as String: service,
                     kSecAttrAccount as String: account,
                     kSecAttrSynchronizable as String: false,
                 ]
+                #if targetEnvironment(macCatalyst)
+                    // See KeychainSecretStore: no Apple-issued entitlement locally, so legacy keychain.
+                    item[kSecUseDataProtectionKeychain as String] = false
+                #endif
+                return item
             }
         }
     #endif

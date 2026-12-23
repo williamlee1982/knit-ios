@@ -38,10 +38,11 @@
         }
 
         func write(_ secret: [UInt8]) throws(SecretStoreError) {
-            let update: [String: Any] = [
-                kSecValueData as String: Data(secret),
-                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            ]
+            var update: [String: Any] = [kSecValueData as String: Data(secret)]
+            #if !targetEnvironment(macCatalyst)
+                // Accessibility classes belong to the data-protection keychain (see `item`).
+                update[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            #endif
             var status = SecItemUpdate(Self.item as CFDictionary, update as CFDictionary)
             if status == errSecItemNotFound {
                 var add = Self.item
@@ -78,12 +79,19 @@
 
         /// The attributes that name the item.
         private static var item: [String: Any] {
-            [
+            var item: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: service,
                 kSecAttrAccount as String: account,
                 kSecAttrSynchronizable as String: false,
             ]
+            #if targetEnvironment(macCatalyst)
+                // Catalyst defaults to the data-protection keychain, which needs an Apple-issued
+                // application-identifier entitlement; a locally signed Mac build has none and every
+                // call answers -34018. The legacy keychain needs no entitlement.
+                item[kSecUseDataProtectionKeychain as String] = false
+            #endif
+            return item
         }
 
         private static func describe(_ status: OSStatus) -> String {
