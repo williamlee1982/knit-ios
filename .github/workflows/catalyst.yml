@@ -14,9 +14,6 @@ jobs:
           # Intel pool has capacity; its newest Xcode is 26.3 (Swift 6.2).
           - runner: macos-15-intel
             arch: x86_64
-          # arm64 pool was capacity-starved, but may carry Xcode 27 (Swift 6.4, upstream's).
-          - runner: macos-26
-            arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:

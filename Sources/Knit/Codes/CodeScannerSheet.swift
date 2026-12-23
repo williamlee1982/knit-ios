@@ -3,7 +3,11 @@
     import SwiftUI
     import UIKit
     import Vision
-    import VisionKit
+    #if !targetEnvironment(macCatalyst)
+        import VisionKit
+    #else
+        import AVFoundation
+    #endif
 
     /// The sheet that scans another person's verify code and hands back the first one it reads (ADR 2026-10.65xx).
     internal struct CodeScannerSheet: View {
@@ -78,6 +82,7 @@
         }
     }
 
+    #if !targetEnvironment(macCatalyst)
     /// VisionKit's scanner, reading QR codes only, which hands back the first payload it reads and then stops, as
     /// Android's scanner latches its first decode (`QrScannerContent.kt`).
     private struct CodeScannerCamera: UIViewControllerRepresentable {
@@ -172,4 +177,127 @@
             }
         }
     }
+    #else
+
+    /// Mac Catalyst has no VisionKit scanner: the same sheet over AVFoundation's metadata output,
+    /// reading QR codes only and latching the first payload, as the VisionKit one does.
+    private struct CodeScannerCamera: UIViewControllerRepresentable {
+        let scanned: (String) -> Void
+        let failed: () -> Void
+
+        func makeCoordinator() -> Coordinator {
+            Coordinator(scanned: scanned, failed: failed)
+        }
+
+        func makeUIViewController(context: Context) -> UIViewController {
+            context.coordinator.makeViewController()
+        }
+
+        func updateUIViewController(_: UIViewController, context: Context) {
+            context.coordinator.start()
+        }
+
+        static func dismantleUIViewController(_: UIViewController, coordinator: Coordinator) {
+            coordinator.stop()
+        }
+
+        @MainActor
+        final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
+            private let scanned: (String) -> Void
+            private let failed: () -> Void
+            private let session = AVCaptureSession()
+            private let queue = DispatchQueue(label: "knit.codescanner")
+            private var started = false
+            private var read = false
+
+            init(scanned: @escaping (String) -> Void, failed: @escaping () -> Void) {
+                self.scanned = scanned
+                self.failed = failed
+            }
+
+            func makeViewController() -> UIViewController {
+                let controller = PreviewViewController()
+                controller.previewLayer.session = session
+                controller.previewLayer.videoGravity = .resizeAspectFill
+                return controller
+            }
+
+            /// Configures and starts the session once, off the main queue; a Mac with no camera, or a
+            /// session that will not configure, reports failure like an unsupported scanner does.
+            func start() {
+                guard !started else {
+                    return
+                }
+                started = true
+                queue.async { [session] in
+                    guard let device = AVCaptureDevice.default(for: .video),
+                        let input = try? AVCaptureDeviceInput(device: device),
+                        session.canAddInput(input)
+                    else {
+                        Task { @MainActor in self.failed() }
+                        return
+                    }
+                    let output = AVCaptureMetadataOutput()
+                    session.beginConfiguration()
+                    session.addInput(input)
+                    guard session.canAddOutput(output) else {
+                        session.commitConfiguration()
+                        Task { @MainActor in self.failed() }
+                        return
+                    }
+                    session.addOutput(output)
+                    output.setMetadataObjectsDelegate(self, queue: .main)
+                    output.metadataObjectTypes = [.qr]
+                    session.commitConfiguration()
+                    session.startRunning()
+                }
+            }
+
+            func stop() {
+                queue.async { [session] in
+                    if session.isRunning {
+                        session.stopRunning()
+                    }
+                }
+            }
+
+            nonisolated func metadataOutput(
+                _: AVCaptureMetadataOutput,
+                didOutput metadataObjects: [AVMetadataObject],
+                from _: AVCaptureConnection
+            ) {
+                // The delegate queue is the main queue, set where the output is configured.
+                MainActor.assumeIsolated {
+                    guard !read else {
+                        return
+                    }
+                    for case let code as AVMetadataMachineReadableCodeObject in metadataObjects {
+                        guard code.type == .qr, let text = code.stringValue else {
+                            continue
+                        }
+                        read = true
+                        stop()
+                        scanned(text)
+                        return
+                    }
+                }
+            }
+        }
+
+        /// A view controller whose view is the camera preview.
+        private final class PreviewViewController: UIViewController {
+            let previewLayer = AVCaptureVideoPreviewLayer()
+
+            override func viewDidLoad() {
+                super.viewDidLoad()
+                view.layer.addSublayer(previewLayer)
+            }
+
+            override func viewDidLayoutSubviews() {
+                super.viewDidLayoutSubviews()
+                previewLayer.frame = view.bounds
+            }
+        }
+    }
+    #endif
 #endif
