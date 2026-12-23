@@ -15,7 +15,9 @@ internal enum StoredText {
         Data(text.utf8)
     }
 
-    /// The value to bind for `text`, or `NULL`.
+    /// The value to bind for `text`, or `NULL`. Disfavoured so a non-optional argument picks the
+    /// overload above on Swift 6.2, which otherwise calls the pair ambiguous (6.4 resolves it).
+    @_disfavoredOverload
     static func bytes(_ text: String?) -> Data? {
         text.map(bytes)
     }
