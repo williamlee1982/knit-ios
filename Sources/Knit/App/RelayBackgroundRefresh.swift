@@ -2,7 +2,7 @@
     // A background refresh for Internet relays reaches only a build that carries relays (`KNIT_RELAYS`, ADR 2026-11.adrq,
     // G3a and G6b): App/Info.plist lists its identifier and the `fetch` mode, and `scripts/check.sh release` requires this
     // file's identifier, its marker and BackgroundTasks in a Release build that carries relays.
-    #if KNIT_RELAYS
+    #if KNIT_RELAYS && !targetEnvironment(macCatalyst)
         import BackgroundTasks
         import Foundation
         import KnitAppCore
@@ -69,6 +69,15 @@
             func cancel() {
                 BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: RelayBackgroundRefresh.identifier)
             }
+        }
+    #elseif KNIT_RELAYS
+        import KnitAppCore
+
+        /// Mac Catalyst has no BGTaskScheduler and needs none: the Mac process stays running, so relays stay
+        /// connected while Knit is open and there is no background refresh to ask for.
+        internal struct PlatformRefreshScheduler: RefreshScheduler {
+            func schedule() {}
+            func cancel() {}
         }
     #endif
 #endif

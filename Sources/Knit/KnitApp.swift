@@ -72,7 +72,7 @@
         func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
             UNUserNotificationCenter.current().delegate = self
             launch.begin(.launch)
-            #if KNIT_RELAYS
+            #if KNIT_RELAYS && !targetEnvironment(macCatalyst)
                 // After the launch began, so Bluetooth's restoration keeps its order, and before this returns, as
                 // BGTaskScheduler requires (ADR 2026-11.adrq, G3a).
                 RelayBackgroundRefresh.register(launch)

@@ -1,0 +1,43 @@
+name: Mac Catalyst trial build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-catalyst]
+
+jobs:
+  catalyst:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # Package.swift turns warnings into errors; a trial build wants the full error list first.
+      KNIT_WARNINGS_AS_ERRORS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version
+          swift --version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: App
+        run: xcodegen generate
+      - name: Build KnitMac (Mac Catalyst, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project App/Knit.xcodeproj \
+            -scheme KnitMac \
+            -configuration Debug \
+            -destination 'platform=macOS,variant=Mac Catalyst' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee catalyst-build.log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalyst-build-log
+          path: catalyst-build.log

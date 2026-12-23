@@ -118,6 +118,98 @@ targets:
           # The demo's faces are licensed for the demo, and nothing in a store build reads them (ADR 2026-10.2acj).
           # Nor do the pseudolocales belong in one.
           EXCLUDED_SOURCE_FILE_NAMES: [DemoMedia, en-XA.lproj, ar-XB.lproj]
+  # Mac Catalyst (fork): the same host and package product as KnitApp, built for the Mac.
+  # The iOS target stays iPhone-only and untouched; this target carries the sandbox entitlements
+  # a Mac app needs (Bluetooth, camera, microphone, location, network client).
+  KnitMac:
+    type: application
+    platform: iOS
+    sources:
+      - Host
+      - Assets.xcassets
+      # The privacy manifest: UserDefaults, and nothing collected or tracked. GRDB and swift-crypto bring their own,
+      # in their resource bundles. `check.sh release` checks every manifest reaches the app.
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Info.plist
+        buildPhase: none
+      - path: KnitMac.entitlements
+        buildPhase: none
+      # The content filter's photo model (ADR 2026-10.rpmq): Xcode compiles it into Knit.app/NSFW.mlmodelc, which
+      # DevicePhotoClassifier loads. One package, not the folder of files it is; `check.sh xcode` checks it lands.
+      - path: Models/NSFW.mlpackage
+        type: file
+        buildPhase: sources
+      # Its text model (ADR 2026-10.e4kz), compiled into Knit.app/Toxicity.mlmodelc for DeviceTextClassifier, with
+      # Android's tokenizer beside it and the Nearby room's word list, both copied as they are.
+      - path: Models/Toxicity.mlpackage
+        type: file
+        buildPhase: sources
+      - path: Models/ToxicityTokenizer.json
+        buildPhase: resources
+      - path: Models/Profanity.txt
+        buildPhase: resources
+      - path: Models/Slurs.txt
+        buildPhase: resources
+      # The name screen's three lists (knit-next ADR 2026-11.y4pc), Android's files as they are.
+      - path: Models/NameEmbeddable.txt
+        buildPhase: resources
+      - path: Models/NameExclusions.txt
+        buildPhase: resources
+      - path: Models/NameAllowed.txt
+        buildPhase: resources
+      # The demo's faces (ADR 2026-10.2acj), copied whole as Knit.app/DemoMedia for DemoPictures. Debug only: Release's
+      # EXCLUDED_SOURCE_FILE_NAMES leaves it out, and `check.sh release` fails if it lands.
+      - path: DemoMedia
+        type: folder
+        buildPhase: resources
+      # The app's words (ADR 2026-12.48ge): scripts/strings.py writes en.lproj from the copy catalog, and Weblate's pull
+      # requests add each language beside it. `check.sh strings` keeps en.lproj equal to the catalog.
+      - path: Localizations
+      # Android's two pseudolocales from the same script, en-XA (long text) and ar-XB (right to left), for checking a
+      # layout in every language. Each is a folder, copied whole to Knit.app/<locale>.lproj, so Release's
+      # EXCLUDED_SOURCE_FILE_NAMES can leave it out by name: as a localized group, every file in it is named like
+      # en.lproj's, and a pattern took them all or none. `check.sh release` fails if one lands.
+      - path: Pseudo/en-XA.lproj
+        type: folder
+        buildPhase: resources
+      - path: Pseudo/ar-XB.lproj
+        type: folder
+        buildPhase: resources
+      # The photos and voice notes the sample chats and the demo show, in every build (ADR 2026-11.pydf, ADR 2026-11.9847):
+      # `check.sh xcode` fails without them.
+      - path: SampleMedia
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: Knit
+        product: Knit
+    settings:
+      base:
+        PRODUCT_NAME: Knit
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_STYLE: Automatic
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: true
+        CODE_SIGN_ENTITLEMENTS: KnitMac.entitlements
+        MARKETING_VERSION: 1.2.1
+        CURRENT_PROJECT_VERSION: "10"
+        SUPPORTS_MACCATALYST: "YES"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        TARGETED_DEVICE_FAMILY: "2"
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: "NO"
+        ENABLE_HARDENED_RUNTIME: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        OTHER_LDFLAGS: [-ObjC]
+        COREML_CODEGEN_LANGUAGE: None
+        # No share-extension inbox on the Mac yet: ShareContainer reads an empty group as none.
+        KNIT_APP_GROUP: ""
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: app.getknit.knit.mac.dev
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: app.getknit.knit.mac
+          EXCLUDED_SOURCE_FILE_NAMES: [DemoMedia, en-XA.lproj, ar-XB.lproj]
   # The Simulator's UI tests and accessibility audit (`scripts/check.sh uitest`). The sources live under Tests/ so
   # both linters see them, and AccessibilityID.swift and its extensions come straight from KnitAppCore, so the ids
   # have one source.
@@ -252,3 +344,11 @@ schemes:
       config: Debug
       targets:
         - KnitShots
+  KnitMac:
+    build:
+      targets:
+        KnitMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release
