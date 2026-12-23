@@ -266,20 +266,21 @@
                 didOutput metadataObjects: [AVMetadataObject],
                 from _: AVCaptureConnection
             ) {
-                // The delegate queue is the main queue, set where the output is configured.
+                // The delegate queue is the main queue, set where the output is configured. Read the
+                // payloads out first: the metadata objects themselves must not cross isolation.
+                let payloads = metadataObjects.compactMap { object -> String? in
+                    guard let code = object as? AVMetadataMachineReadableCodeObject, code.type == .qr else {
+                        return nil
+                    }
+                    return code.stringValue
+                }
                 MainActor.assumeIsolated {
-                    guard !read else {
+                    guard !read, let text = payloads.first else {
                         return
                     }
-                    for case let code as AVMetadataMachineReadableCodeObject in metadataObjects {
-                        guard code.type == .qr, let text = code.stringValue else {
-                            continue
-                        }
-                        read = true
-                        stop()
-                        scanned(text)
-                        return
-                    }
+                    read = true
+                    stop()
+                    scanned(text)
                 }
             }
         }
