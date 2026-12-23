@@ -182,10 +182,18 @@
 
         // swiftlint:disable:next function_body_length - one list of the live launch's parts, which post-quantum's switch joined
         private static func live(_ launch: Launch.History, options: LaunchOptions) throws -> AppEnvironment {
-            let keyStore = KeychainSecretStore()
+            let directory = try AppStorage.databaseDirectory()
+            // Mac Catalyst can only reach the data-protection keychain, which needs an Apple-issued
+            // application-identifier entitlement a locally signed build lacks (-34018 on every call), so the
+            // Mac build keeps the identity in an owner-only file beside the database, as the Linux peer does.
+            #if targetEnvironment(macCatalyst)
+                let keyStore: any SecretStore = FileSecretStore(
+                    path: directory.appending(path: "identity.secret").path(percentEncoded: false))
+            #else
+                let keyStore: any SecretStore = KeychainSecretStore()
+            #endif
             let identity = try IdentityKeys.load(from: keyStore).keys
             let log = UnifiedLog(clock: SystemClock())
-            let directory = try AppStorage.databaseDirectory()
             let database = try KnitDatabase.open(in: directory) { error in log.log(.warning, "store failed: \(error)") }
             let stores = MeshStores(
                 custody: SQLCustodyStore(database),

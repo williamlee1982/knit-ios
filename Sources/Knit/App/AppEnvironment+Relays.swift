@@ -1,4 +1,5 @@
 #if os(iOS)
+    import Foundation
     import KnitAppCore
     import KnitCrypto
     import KnitMesh
@@ -36,7 +37,13 @@
             static func liveWithRelays(
                 _ parts: Parts, ratchet: Bool, preferences: any AppPreferences, replace: IdentityReplacer?
             ) -> AppEnvironment {
-                let secrets = KeychainRelayStore(log: parts.log)
+                #if targetEnvironment(macCatalyst)
+                    // See AppEnvironment.live: no usable keychain for a locally signed Catalyst build.
+                    let secrets: any RelaySecretStore = FileRelaySecretStore(
+                        directory: (try? AppStorage.databaseDirectory()) ?? FileManager.default.temporaryDirectory)
+                #else
+                    let secrets: any RelaySecretStore = KeychainRelayStore(log: parts.log)
+                #endif
                 let consent = ConsentHolder()
                 var dialling = parts
                 dialling.spoolSockets = spoolSockets(log: parts.log)

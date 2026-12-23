@@ -2,6 +2,7 @@
     import Foundation
     import KnitAppCore
     import KnitControl
+    import KnitCrypto
     import KnitMesh
     import KnitStoreSQL
     import KnitWire
@@ -49,14 +50,14 @@
         private static let microsecondsPerMillisecond: Int64 = 1000
 
         private let nodeId: NodeId
-        private let keyStore: KeychainSecretStore
+        private let keyStore: any SecretStore
         private let directory: URL
         private let preferences: any AppPreferences
         private let launch: Launch.History
 
         /// A report on `nodeId`'s keys in `keyStore`, the database in `directory`, and a launch that went as `launch`
         /// says, with onboarding remembered in `preferences`.
-        init(nodeId: NodeId, keyStore: KeychainSecretStore, directory: URL, preferences: any AppPreferences, launch: Launch.History) {
+        init(nodeId: NodeId, keyStore: any SecretStore, directory: URL, preferences: any AppPreferences, launch: Launch.History) {
             self.nodeId = nodeId
             self.keyStore = keyStore
             self.directory = directory
@@ -85,7 +86,10 @@
         private func keychain() -> JSONValue {
             do {
                 let readable = try keyStore.read() != nil
-                guard let accessibility = try keyStore.accessibility() else {
+                #if targetEnvironment(macCatalyst)
+                    return ["readable": .bool(readable), "accessible": .null]
+                #else
+                guard let accessibility = try (keyStore as? KeychainSecretStore)?.accessibility() else {
                     return ["readable": .bool(readable), "accessible": .null]
                 }
                 return [
@@ -93,6 +97,7 @@
                     "accessible": .string(accessibility.value),
                     "afterFirstUnlockThisDeviceOnly": .bool(accessibility.isAfterFirstUnlockThisDeviceOnly),
                 ]
+                #endif
             } catch {
                 return ["readable": false, "error": .string("\(error)")]
             }
