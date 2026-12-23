@@ -8,7 +8,7 @@ on:
 jobs:
   catalyst:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # Package.swift turns warnings into errors; a trial build wants the full error list first.
       KNIT_WARNINGS_AS_ERRORS: "0"
@@ -34,6 +34,8 @@ jobs:
             -destination 'platform=macOS,variant=Mac Catalyst' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
             build 2>&1 | tee catalyst-build.log
       - name: Upload build log
         if: always()
